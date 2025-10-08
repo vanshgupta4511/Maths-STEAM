@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sequence Explorer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.12.0/math.min.js"></script>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f0f2f5;
+  padding: 20px;
+}
+.container {
+  max-width: 800px;
+  margin: auto;
+  background: #fff;
+  padding: 25px;
+  border-radius: 15px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.1);
+}
+h1 {
+  text-align: center;
+}
+input, select, button {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+button {
+  background-color: #007bff;
+  color: #fff;
+  cursor: pointer;
+  border: none;
+}
+button:hover {
+  background-color: #0056b3;
+}
+canvas { margin-top: 20px; }
+.quiz { margin-top: 25px; padding: 15px; background: #f9fafb; border-radius: 10px;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Sequence Explorer</h1>
+
+  <label for="sequenceType">Select Sequence Type:</label>
+  <select id="sequenceType">
+    <option value="arithmetic">Arithmetic</option>
+    <option value="geometric">Geometric</option>
+    <option value="fibonacci">Fibonacci</option>
+    <option value="cubic">Cubic</option>
+  </select>
+
+  <label for="firstTerm">First Term (a):</label>
+  <input type="number" id="firstTerm" value="1">
+
+  <label for="difference">Difference / Ratio (or second term increment for Fibonacci):</label>
+  <input type="number" id="difference" value="1">
+
+  <label for="numTerms">Number of Terms:</label>
+  <input type="number" id="numTerms" value="10">
+
+  <div id="cubicInputs" style="display:none;">
+    <label>Enter first 4 terms of Cubic Sequence:</label>
+    <input type="number" id="c1" placeholder="Term 1" value="1">
+    <input type="number" id="c2" placeholder="Term 2" value="8">
+    <input type="number" id="c3" placeholder="Term 3" value="27">
+    <input type="number" id="c4" placeholder="Term 4" value="64">
+  </div>
+
+  <button onclick="generateSequence()">Generate Sequence & Graph</button>
+
+  <h3>Generated Sequence:</h3>
+  <p id="sequenceOutput"></p>
+
+  <canvas id="sequenceChart" width="400" height="200"></canvas>
+
+  <div class="quiz">
+    <h3>Quiz: Guess the Next 3 Terms!</h3>
+    <input type="number" id="quiz1" placeholder="Next Term 1">
+    <input type="number" id="quiz2" placeholder="Next Term 2">
+    <input type="number" id="quiz3" placeholder="Next Term 3">
+    <button onclick="checkQuiz()">Check Answers</button>
+    <p id="quizResult"></p>
+  </div>
+</div>
+
+<script>
+let currentSequence = [];
+let nextThreeTerms = [];
+
+document.getElementById("sequenceType").addEventListener("change", function(){
+  document.getElementById("cubicInputs").style.display = this.value==="cubic"?"block":"none";
+});
+
+function generateSequence() {
+  const type = document.getElementById("sequenceType").value;
+  const a = parseFloat(document.getElementById("firstTerm").value);
+  const d = parseFloat(document.getElementById("difference").value);
+  const n = parseInt(document.getElementById("numTerms").value);
+  currentSequence = [];
+  nextThreeTerms = [];
+
+  // Arithmetic
+  if(type==="arithmetic"){
+    for(let i=0;i<n;i++) currentSequence.push(a + i*d);
+    nextThreeTerms = [a+n*d, a+(n+1)*d, a+(n+2)*d];
+  }
+
+  // Geometric
+  else if(type==="geometric"){
+    for(let i=0;i<n;i++) currentSequence.push(a*Math.pow(d,i));
+    nextThreeTerms = [a*Math.pow(d,n), a*Math.pow(d,n+1), a*Math.pow(d,n+2)];
+  }
+
+  // Fibonacci
+  else if(type==="fibonacci"){
+    currentSequence = [a, a+d];
+    for(let i=2;i<n;i++){
+      currentSequence.push(currentSequence[i-1]+currentSequence[i-2]);
+    }
+    const last1 = currentSequence[n-1];
+    const last2 = currentSequence[n-2];
+    nextThreeTerms = [last1+last2, last1+(last1+last2), (last1+last2)+(last1+(last1+last2))];
+  }
+
+  // Cubic
+  else if(type==="cubic"){
+    const t1 = parseFloat(document.getElementById("c1").value);
+    const t2 = parseFloat(document.getElementById("c2").value);
+    const t3 = parseFloat(document.getElementById("c3").value);
+    const t4 = parseFloat(document.getElementById("c4").value);
+
+    // Solve cubic coefficients using math.js
+    const A = [
+      [1,1,1,1],
+      [8,4,2,1],
+      [27,9,3,1],
+      [64,16,4,1]
+    ];
+    const B = [t1,t2,t3,t4];
+
+    const coeffs = math.lusolve(A,B).flat(); // [a,b,c,d]
+
+    for(let i=1;i<=n;i++){
+      const val = coeffs[0]*i**3 + coeffs[1]*i**2 + coeffs[2]*i + coeffs[3];
+      currentSequence.push(Math.round(val*1000)/1000);
+    }
+
+    for(let i=n+1;i<=n+3;i++){
+      const val = coeffs[0]*i**3 + coeffs[1]*i**2 + coeffs[2]*i + coeffs[3];
+      nextThreeTerms.push(Math.round(val*1000)/1000);
+    }
+  }
+
+  document.getElementById("sequenceOutput").textContent = currentSequence.join(", ");
+  plotGraph(currentSequence);
+}
+
+function plotGraph(seq){
+  const ctx = document.getElementById("sequenceChart").getContext("2d");
+  if(window.myChart) window.myChart.destroy();
+  window.myChart = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels: seq.map((_,i)=>i+1),
+      datasets:[{
+        label:"Sequence Values",
+        data: seq,
+        borderColor:"#007bff",
+        borderWidth:2,
+        fill:false,
+        tension:0.25
+      }]
+    },
+    options:{responsive:true, scales:{y:{beginAtZero:true}}}
+  });
+}
+
+function checkQuiz(){
+  const answers = [
+    parseFloat(document.getElementById("quiz1").value),
+    parseFloat(document.getElementById("quiz2").value),
+    parseFloat(document.getElementById("quiz3").value)
+  ];
+  let correct = true;
+  for(let i=0;i<3;i++){
+    if(answers[i]!==nextThreeTerms[i]) correct=false;
+  }
+  document.getElementById("quizResult").textContent = correct
+    ? "✅ Correct! Well done!"
+    : "❌ Try Again! The correct next 3 terms are: "+nextThreeTerms.join(", ");
+}
+</script>
+</body>
+</html>
